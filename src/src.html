@@ -2,15 +2,18 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Slab count</title>
 <style>
 :root{color-scheme:dark;--bg:#0a2540;--bg2:#10305a;--bg3:#173d6e;--ink:#fff;--mute:#a9c3de;--sky:#8fd3ff;--pink:#ff5c8a;--ok:#5be3a6;--warn:#ffc65c;--line:#2a4f80}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
 button,input,select{font:inherit;font-size:16px}
+button,a,input,select{touch-action:manipulation}
+.big-btn{display:block;width:100%;min-height:56px;font-size:18px;margin-top:10px}
 button{cursor:pointer;border:0;border-radius:10px;min-height:44px;padding:0 16px;background:var(--bg3);color:var(--ink);font-weight:600}
 button.pri{background:var(--sky);color:#06203d}
 button.dan{background:transparent;color:var(--pink);border:1px solid var(--pink)}
@@ -18,13 +21,13 @@ button.ghost{background:transparent;border:1px solid var(--line)}
 button:disabled{opacity:.5}
 input,select{min-height:44px;border-radius:10px;border:1px solid var(--line);background:#071b31;color:var(--ink);padding:0 12px;width:100%}
 label{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
-.wrap{max-width:900px;margin:0 auto;padding:0 12px 40px}
+.wrap{max-width:900px;margin:0 auto;padding:env(safe-area-inset-top) max(12px,env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
 header{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:10px 0 4px}
 h1{font-weight:300;font-size:26px;margin:0}
 #status{color:var(--mute);font-size:13px;text-align:right}
 .bar{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:6px 0}
 nav{display:flex;gap:2px;overflow-x:auto;border-bottom:1px solid var(--line);margin-bottom:10px}
-nav a{flex:none;color:var(--mute);text-decoration:none;padding:10px 12px;font-weight:600;border-bottom:3px solid transparent}
+nav a{flex:1 0 auto;text-align:center;color:var(--mute);text-decoration:none;padding:12px 6px;font-size:15px;font-weight:600;border-bottom:3px solid transparent}
 nav a[aria-current=page]{color:var(--ink);border-color:var(--pink)}
 section[hidden]{display:none}
 #cam{position:relative;background:#000;border-radius:14px;overflow:hidden;aspect-ratio:4/3;max-height:46vh;width:100%}
@@ -138,7 +141,7 @@ dialog::backdrop{background:#0008}
 </div>
 </div>
 
-<dialog id="dlg"><form method="dialog"><h2 id="dlgT" style="margin-top:0"></h2><div id="dlgB"></div><div class="row" style="margin-top:16px;justify-content:flex-end"><button value="cancel" class="ghost">Cancel</button><button value="ok" class="pri" id="dlgOk">OK</button></div></form></dialog>
+<dialog id="dlg"><form method="dialog"><h2 id="dlgT" style="margin-top:0"></h2><div id="dlgB"></div><div class="row" id="dlgRow" style="margin-top:16px;justify-content:flex-end"><button value="cancel" class="ghost">Cancel</button><button value="ok" class="pri" id="dlgOk">OK</button></div></form></dialog>
 
 <script>/*JSQR*/</script>
 <script>
@@ -243,7 +246,7 @@ function countSlab(s,method,code,live){const prev=found.get(s.id),h=here();
   if(prev){const same=prev.wh===h.wh&&prev.area===h.area;
     showResult('warn','Already counted',`${s.s} · ${desc(s)}`,esc(`Counted ${fmtT(prev.at)} in ${prev.wh} ${prev.area}${prev.byName?' by '+prev.byName:''}.`)+(same?'':' <b>Now seen somewhere else.</b>'),
       same?[]:[[`Move to ${h.area}`,async()=>{await undo(s.id);save(s,method,code,{note:'moved from '+prev.wh+' '+prev.area});showResult('ok','Moved',`${s.s} now in ${h.wh} ${h.area}`,'')}]],live&&same);return}
-  save(s,method,code);const notes=[];
+  save(s,method,code);noteScan(s);const notes=[];
   if(s.st==='Sold')notes.push('<b>Airtable says this slab is Sold.</b>');if(s.st==='In Transit')notes.push('Airtable still says In Transit.');
   if(s.wh&&s.wh!==h.wh)notes.push(esc(`Airtable has it in ${s.wh}.`));if(s.loc&&s.loc!==h.area)notes.push(esc(`Airtable rack: ${s.loc}.`));
   showResult(s.st==='Sold'?'bad':notes.length?'warn':'ok',s.s,desc(s),[esc(`Counted in ${h.wh} ${h.area}`),...notes].join('<br>'),[['Undo',()=>undo(s.id),'ghost']]);
@@ -252,12 +255,27 @@ let busy=false;
 async function handleCode(raw,live){raw=String(raw||'').trim();if(!raw||busy)return false;if(!needArea())return false;
   let s=lookup(raw);
   if(!s){const ser=knownSerial(raw);if(ser){busy=true;if(!live)showResult('','Checking Airtable…',ser,'',[],true);s=await findSold(ser);busy=false;if(s){byId.set(s.id,s);bySerial.set(canonSerial(s.s),s)}}}
-  if(s){countSlab(s,live?'camera':'typed',raw,live);return true}
+  if(s){if(!await lotCheck(s)){showResult('','Not counted',s.s,'Skipped.',[],true);return true}countSlab(s,live?'camera':'typed',raw,live);return true}
   showResult('bad','Not recognized',raw.slice(0,60),'This code does not match a slab in Airtable. If the slab is really here, record it so it shows on the reconciliation.',[['Record unknown slab',()=>recordUnknown(raw),'pri']],live);return false}
 async function recordUnknown(code){const ok=await ask('Unknown slab',`<label for="uNote">What's on the slab (lot, product, size)</label><input id="uNote">`);if(!ok)return;const h=here();
   const q={key:'q'+Date.now(),rec:'',s:String(code).slice(0,60),p:'',st:'',wh:h.wh,area:h.area,method:'unknown',code:String(code).slice(0,200),noLabel:false,unk:true,note:($('uNote').value||'').slice(0,300)};
   enqueue(q);extras.set(q.key,q);renderAll();showResult('warn','Recorded as unknown',q.s,esc(`${h.wh} ${h.area}`),[],true)}
-function ask(title,html){return new Promise(res=>{$('dlgT').textContent=title;$('dlgB').innerHTML=html;const d=$('dlg');d.onclose=()=>res(d.returnValue==='ok'?true:null);d.returnValue='';d.showModal()})}
+function ask(title,html){return new Promise(res=>{$('dlgRow').hidden=false;$('dlgT').textContent=title;$('dlgB').innerHTML=html;const d=$('dlg');d.onclose=()=>res(d.returnValue==='ok'?true:null);d.returnValue='';d.showModal()})}
+/* lot change -> ask whether the counter moved racks */
+let streak={lot:null,n:0,at:''};const okLots=new Set();const spot=()=>here().wh+'|'+here().area;
+function noteScan(s){const a=spot();if(streak.at===a&&streak.lot===s.l)streak.n++;else streak={lot:s.l,n:1,at:a};okLots.add(a+'|'+s.l)}
+function lotPrompt(s){return new Promise(res=>{const h=here(),d=$('dlg');$('dlgRow').hidden=true;$('dlgT').textContent='New lot: '+s.l;
+  $('dlgB').innerHTML=`<p>${esc(s.s)} · ${esc(s.p||'')}</p><p>You were counting lot ${esc(streak.lot)} at <b>${esc(h.area)}</b>. Did you move to a different rack?</p>
+   <button type="button" class="pri big-btn" id="lpSame">No, still at ${esc(h.area)}</button>
+   <label for="lpArea" style="margin-top:16px">Yes, I'm now at rack</label><input id="lpArea" list="areaList" placeholder="e.g. B2" autocomplete="off" autocapitalize="characters">
+   <button type="button" class="big-btn" id="lpMoved">Count it at the new rack</button>
+   <button type="button" class="ghost big-btn" id="lpSkip">Don't count this slab</button>`;
+  const done=v=>{d.onclose=null;d.close();res(v)};d.onclose=()=>res(null);
+  $('lpSame').onclick=()=>done('same');$('lpSkip').onclick=()=>done(null);
+  $('lpMoved').onclick=()=>{const v=$('lpArea').value.trim().toUpperCase();if(!v){$('lpArea').focus();return}$('areaIn').value=v;ls.set('area',v);done('moved')};
+  d.showModal();beep(false)})}
+async function lotCheck(s){const a=spot();if(found.has(s.id)||streak.at!==a||!streak.lot||streak.lot===s.l||streak.n<2||okLots.has(a+'|'+s.l))return true;
+  busy=true;const r=await lotPrompt(s);busy=false;return r!==null}
 $('scanForm').onsubmit=async e=>{e.preventDefault();const v=$('scanIn').value;$('scanIn').value='';await handleCode(v,false)};
 
 /* ---------- camera ---------- */
