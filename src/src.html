@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Slab count</title>
+<style>
+:root{color-scheme:dark;--bg:#0a2540;--bg2:#10305a;--bg3:#173d6e;--ink:#fff;--mute:#a9c3de;--sky:#8fd3ff;--pink:#ff5c8a;--ok:#5be3a6;--warn:#ffc65c;--line:#2a4f80}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+button,input,select{font:inherit;font-size:16px}
+button{cursor:pointer;border:0;border-radius:10px;min-height:44px;padding:0 16px;background:var(--bg3);color:var(--ink);font-weight:600}
+button.pri{background:var(--sky);color:#06203d}
+button.dan{background:transparent;color:var(--pink);border:1px solid var(--pink)}
+button.ghost{background:transparent;border:1px solid var(--line)}
+button:disabled{opacity:.5}
+input,select{min-height:44px;border-radius:10px;border:1px solid var(--line);background:#071b31;color:var(--ink);padding:0 12px;width:100%}
+label{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
+.wrap{max-width:900px;margin:0 auto;padding:0 12px 40px}
+header{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:10px 0 4px}
+h1{font-weight:300;font-size:26px;margin:0}
+#status{color:var(--mute);font-size:13px;text-align:right}
+.bar{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:6px 0}
+nav{display:flex;gap:2px;overflow-x:auto;border-bottom:1px solid var(--line);margin-bottom:10px}
+nav a{flex:none;color:var(--mute);text-decoration:none;padding:10px 12px;font-weight:600;border-bottom:3px solid transparent}
+nav a[aria-current=page]{color:var(--ink);border-color:var(--pink)}
+section[hidden]{display:none}
+#cam{position:relative;background:#000;border-radius:14px;overflow:hidden;aspect-ratio:4/3;max-height:46vh;width:100%}
+#cam video{width:100%;height:100%;object-fit:cover;display:block}
+#reticle{position:absolute;inset:0;margin:auto;height:58%;aspect-ratio:1;border:3px solid #fff9;border-radius:14px;box-shadow:0 0 0 2000px #0005;pointer-events:none}
+#cam.hit #reticle{border-color:var(--ok)}
+#camMsg{position:absolute;inset:0;display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center;text-align:center;padding:16px;background:#000c}
+#camMsg[hidden]{display:none}
+.camBtns{position:absolute;right:8px;bottom:8px;display:flex;gap:6px}
+.camBtns button{min-height:38px;padding:0 12px;background:#000a}
+.scanrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:8px}
+.result{margin:10px 0;border-radius:14px;padding:16px;background:var(--bg2);min-height:110px}
+.result .big{font-size:clamp(30px,9vw,48px);font-weight:700;line-height:1.05}
+.result .what{font-size:17px;margin-top:4px}
+.result .meta{color:var(--mute);margin-top:6px;font-size:15px}
+.result .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.result.ok{background:#0d4a3a;box-shadow:inset 6px 0 0 var(--ok)}
+.result.warn{background:#4a3a0d;box-shadow:inset 6px 0 0 var(--warn)}
+.result.bad{background:#4d1430;box-shadow:inset 6px 0 0 var(--pink)}
+.prog{display:flex;align-items:center;gap:10px;margin:4px 0 10px;color:var(--mute);font-size:14px}
+.track{flex:1;height:8px;border-radius:5px;background:var(--bg3);overflow:hidden}
+.track i{display:block;height:100%;background:var(--sky)}
+.list{list-style:none;padding:0;margin:0}
+.list li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+.list .t{font-weight:600}.list .m{color:var(--mute);font-size:14px}
+.chip{display:inline-block;font-size:13px;padding:1px 8px;border-radius:99px;background:var(--bg3);color:var(--mute);margin-left:6px}
+.chip.bad{background:#4d1430;color:#ffb3c8}.chip.warn{background:#4a3a0d;color:var(--warn)}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:10px 0 14px}
+.fig{background:var(--bg2);border-radius:12px;padding:12px}
+.fig b{display:block;font-size:30px;line-height:1.1}
+.fig span{color:var(--mute);font-size:14px}
+.fig.hot b{color:var(--pink)}.fig.good b{color:var(--ok)}
+h2{font-size:20px;font-weight:600;margin:20px 0 6px}
+h2 small{color:var(--mute);font-weight:400;font-size:14px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;color:var(--mute);font-size:13px;border-bottom:1px solid var(--line);padding:6px}
+td{border-bottom:1px solid var(--line);padding:7px 6px;vertical-align:top}
+.scroll{overflow-x:auto}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+.row>div{flex:1 1 150px}
+.note{color:var(--mute);font-size:14px}
+.toggle{min-width:104px}.toggle.on{background:var(--ok);color:#06203d}
+dialog{background:var(--bg2);color:var(--ink);border:1px solid var(--line);border-radius:16px;max-width:520px;width:calc(100% - 24px)}
+dialog::backdrop{background:#0008}
+#setup{padding:20px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><h1>Slab count</h1><div id="status">Starting…</div></header>
+
+<div id="setup" hidden>
+  <h2>Connect to Airtable</h2>
+  <p class="note">Paste the Airtable access token for the SlabTracker base. It is saved only on this device.</p>
+  <label for="tokIn">Access token</label><input id="tokIn" placeholder="pat…" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <p><button id="tokBtn" class="pri">Save and load inventory</button></p>
+  <p class="note" id="setupErr"></p>
+</div>
+
+<div id="app" hidden>
+<div class="bar">
+  <div><label for="whSel">Warehouse</label><select id="whSel"><option>Main</option><option>Owings Mills</option></select></div>
+  <div><label for="areaIn">Rack or area</label><input id="areaIn" list="areaList" placeholder="e.g. B1" autocomplete="off" autocapitalize="characters"><datalist id="areaList"></datalist></div>
+</div>
+<nav id="tabs"><a href="#scan">Scan</a><a href="#nolabel">No QR label</a><a href="#reconcile">Reconcile</a><a href="#log">Log</a><a href="#settings">Settings</a></nav>
+
+<section id="v-scan">
+  <div id="cam"><video id="video" playsinline muted autoplay></video><div id="reticle"></div>
+    <div id="camMsg"><div id="camTxt">Fill the box with one slab's QR code. Slabs are counted automatically.</div><button id="camStart" class="pri">Start camera</button></div>
+    <div class="camBtns"><button id="torchBtn" hidden>Light</button><button id="camStop" hidden>Stop</button></div>
+  </div>
+  <div id="result" class="result"><div class="big" style="font-weight:300">Ready</div><div class="meta">Set the rack you're at, then start the camera.</div></div>
+  <div class="prog"><span id="progTxt">0 counted</span><div class="track"><i id="progBar" style="width:0"></i></div></div>
+  <form id="scanForm" class="scanrow" autocomplete="off"><input id="scanIn" placeholder="Or type serial / Horus ID" enterkeyhint="go" aria-label="Serial or Horus ID"><button class="pri" type="submit">Count</button></form>
+  <h2>Just counted <small>on this phone</small></h2>
+  <ul id="recent" class="list"></ul>
+</section>
+
+<section id="v-nolabel" hidden>
+  <p class="note">For slabs without a QR label. Type the lot number on the slab, then tap each slab you can see.</p>
+  <label for="lotIn">Lot number or product name</label><input id="lotIn" placeholder="e.g. 1703 or Calacatta" autocomplete="off">
+  <div id="lotOut"></div>
+</section>
+
+<section id="v-reconcile" hidden>
+  <div class="row">
+    <div><label for="rWh">Compare against</label><select id="rWh"><option value="all">All warehouses</option><option>Main</option><option>Owings Mills</option></select></div>
+    <div><label for="rTransit">In Transit slabs</label><select id="rTransit"><option value="no">Leave out</option><option value="yes">Include</option></select></div>
+  </div>
+  <div class="row" style="margin-top:8px"><button id="csvBtn" class="pri">Download CSV</button><button id="copyBtn">Copy CSV</button><button id="reloadBtn" class="ghost">Reload from Airtable</button></div>
+  <p class="note" id="rNote"></p>
+  <div id="recOut"></div>
+</section>
+
+<section id="v-log" hidden>
+  <label for="logQ">Filter</label><input id="logQ" placeholder="Serial, rack or counter" autocomplete="off">
+  <div id="logOut"></div>
+</section>
+
+<section id="v-settings" hidden>
+  <div class="row">
+    <div><label for="whoIn">Counter (your name)</label><input id="whoIn" autocomplete="off"></div>
+    <div><label for="countIn">Count name (same on every phone)</label><input id="countIn" autocomplete="off"></div>
+  </div>
+  <p class="note">Scans are saved to the "Physical Count Scans" table in SlabTracker under this count name. Inventory records are never changed.</p>
+  <h2>Add another phone</h2>
+  <p class="note">Open this link on the other phone to set it up with the same token and count. Treat it like a password.</p>
+  <div class="row"><button id="linkBtn">Copy setup link</button><button id="forgetBtn" class="dan">Remove token from this phone</button></div>
+  <p class="note" id="setMsg"></p>
+</section>
+</div>
+</div>
+
+<dialog id="dlg"><form method="dialog"><h2 id="dlgT" style="margin-top:0"></h2><div id="dlgB"></div><div class="row" style="margin-top:16px;justify-content:flex-end"><button value="cancel" class="ghost">Cancel</button><button value="ok" class="pri" id="dlgOk">OK</button></div></form></dialog>
+
+<script>/*JSQR*/</script>
+<script>
+{
+const BASE='appuC5BglD0WwuliD',INV='tblRfJQboKeoLAmZe',SCANS='tblSGhPTa4HzbAByB',API='https://api.airtable.com/v0/';
+const F={s:['fldRbHMd8DDnylTJy','Serial Number'],p:['fldawo3OwEiYLA0uD','Product (From Lots)'],n:['fldJBJ4AvjbFCh1yW','Slab Number'],st:['fldn2MDpz1qh7lQ3x','Status'],wh:['fldSbCCOs2CbZDVmD','Warehouse'],loc:['fldMnfRS4afVcaaGm','Location'],w:['fldYt8GX2JaPycLbv','Width (in)'],h:['fldFaa5sY7Dn9Uaww','Height (in)'],t:['fldnK0UqUUGhhtY0n','Thickness (From Lots)'],hz:['fld6Qc8tJm9fObO4d','Horus Scan ID']};
+const S={serial:'fld6u1XSS6RMehhb0',count:'fldVCkfGE5RMTyOpK',rec:'fldtJLV12hkTcw4yG',p:'fldRmlCDCt9dSj8dT',wh:'fldC33qsh0kvUH8r7',area:'fldqRdgO4FZLk7YyR',method:'fld2phmW5IYAVT7be',noLabel:'fldumuWcR4rPkqLEc',unk:'fldAAQSNCDL1YFhHq',code:'fldmz97hVr0gViQfx',by:'fldMVXVDY1exMMIJM',at:'fldfe4grwjTMaI6Ay',st:'fldUntSf9u1Sox5fH',note:'fldbjJ27PNPn3VIzP'};
+const HORUS=/*HORUS*/{};
+const AREAS='A1 A2 A3 A4 A5 A6 A7 A8 A9 A10 B1 B2 B3 B4 B5 B6 B7 B8 B9 B10 C1 C2 C3 C4 C5 C6 C7 C8 C9 C10 D1 D2 D3 D4 D5 D6 D7 D8 D9 D10 E1 E2 E3 E4 E5 E6 E7 E8 E9 E10 R S1 S2 S3 S4 S5 S6 X1 X2 Y1 Y2'.split(' ');
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ls={get(k,d){try{const v=localStorage.getItem('slabcount.'+k);return v==null?d:v}catch(e){return d}},set(k,v){try{localStorage.setItem('slabcount.'+k,v)}catch(e){}},del(k){try{localStorage.removeItem('slabcount.'+k)}catch(e){}}};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+/* setup link: #k=<token>&c=<count> */
+{const h=location.hash.slice(1);if(/(^|&)k=/.test(h)){const q=new URLSearchParams(h);if(q.get('k'))ls.set('tok',q.get('k'));if(q.get('c'))ls.set('count',q.get('c'));history.replaceState(null,'',location.pathname+location.search)}}
+let token=ls.get('tok','');
+let slabs=[],byId=new Map(),bySerial=new Map(),byHorus=new Map();
+let found=new Map(),extras=new Map(),recentIds=[],invAt=0;
+let queue=[];try{queue=JSON.parse(ls.get('queue','[]'))}catch(e){}
+const saveQ=()=>ls.set('queue',JSON.stringify(queue));
+
+$('areaList').innerHTML=AREAS.map(a=>`<option value="${a}">`).join('');
+$('whSel').value=ls.get('wh','Main');$('areaIn').value=ls.get('area','');$('whoIn').value=ls.get('who','');
+$('countIn').value=ls.get('count','Year-end '+new Date().getFullYear());
+$('whSel').onchange=()=>ls.set('wh',$('whSel').value);
+$('areaIn').oninput=()=>ls.set('area',$('areaIn').value.trim().toUpperCase());
+$('whoIn').oninput=()=>ls.set('who',$('whoIn').value.trim());
+$('countIn').onchange=()=>{$('countIn').value=countName();ls.set('count',countName());found=new Map();extras=new Map();renderAll();loadScans()};
+const countName=()=>($('countIn').value||'').replace(/[^A-Za-z0-9 _-]/g,'').trim().slice(0,60)||'Count';
+const who=()=>$('whoIn').value.trim();
+const here=()=>({wh:$('whSel').value,area:$('areaIn').value.trim().toUpperCase()});
+const setStatus=t=>{$('status').textContent=t};
+
+/* ---------- Airtable ---------- */
+class ApiErr extends Error{constructor(status,msg){super(msg);this.status=status}}
+async function api(path,opt={},tries=0){let r;
+  try{r=await fetch(API+BASE+'/'+path,{...opt,headers:{Authorization:'Bearer '+token,...(opt.body?{'Content-Type':'application/json'}:{})}})}catch(e){throw new ApiErr(0,'No connection')}
+  if(r.status===429&&tries<2){await sleep(31000);return api(path,opt,tries+1)}
+  let j=null;try{j=await r.json()}catch(e){}
+  if(!r.ok)throw new ApiErr(r.status,(j&&j.error&&(j.error.message||j.error.type||j.error))||('HTTP '+r.status));
+  return j}
+function errText(e){return e.status===401?'Airtable rejected the token. Check it in Settings.':e.status===403||e.status===404?'The token cannot reach the SlabTracker base or the scans table ('+e.message+').':e.status===0?'No connection.':'Airtable error: '+e.message}
+const txt=v=>v==null?'':Array.isArray(v)?v.map(txt).join(', '):typeof v==='object'?(v.name||v.text||''):String(v);
+function norm(r){const v=r.fields||{},o={id:r.id};for(const[k,[fid,name]]of Object.entries(F)){const x=txt(v[fid]??v[name]).trim();if(x)o[k]=x}
+  if(o.s)o.l=o.s.split('-')[0];return o}
+function canonSerial(s){const m=String(s||'').trim().toUpperCase().replace(/^IS-/,'').match(/^(\d{3,5})\s*-\s*0*(\d{1,3})$/);return m?m[1]+'-'+m[2]:null}
+function index(list){slabs=list;byId=new Map();bySerial=new Map();byHorus=new Map();
+  for(const s of list){byId.set(s.id,s);const c=canonSerial(s.s);if(c)bySerial.set(c,s);if(s.hz)byHorus.set(s.hz,s)}
+  for(const[hz,sers]of Object.entries(HORUS)){if(byHorus.has(hz))continue;for(const c of sers){const x=bySerial.get(c);if(x){byHorus.set(hz,x);break}}}}
+const invQS=()=>{const q=new URLSearchParams({pageSize:'100',returnFieldsByFieldId:'true',cellFormat:'string',timeZone:'America/New_York',userLocale:'en-us'});for(const[fid]of Object.values(F))q.append('fields[]',fid);return q};
+async function loadInventory(){const all=[];let offset;
+  do{setStatus(`Loading inventory… ${all.length}`);const q=invQS();q.set('filterByFormula',"NOT({Status}='Sold')");if(offset)q.set('offset',offset);
+    const j=await api(INV+'?'+q);all.push(...j.records.map(norm));offset=j.offset}while(offset);
+  index(all);invAt=Date.now();try{ls.set('inv',JSON.stringify({at:invAt,slabs:all}))}catch(e){}renderAll()}
+async function findSold(serial){const q=invQS();q.set('pageSize','3');q.set('filterByFormula',`{Serial Number}='${serial}'`);try{const j=await api(INV+'?'+q);return j.records[0]?norm(j.records[0]):null}catch(e){return null}}
+function scanFromRec(r){const v=r.fields||{};return{id:r.id,rec:v[S.rec]||'',s:v[S.serial]||'',p:v[S.p]||'',wh:v[S.wh]||'',area:v[S.area]||'',method:v[S.method]||'',noLabel:!!v[S.noLabel],unk:!!v[S.unk],code:v[S.code]||'',byName:v[S.by]||'',at:Date.parse(v[S.at])||Date.parse(r.createdTime)||0,st:v[S.st]||'',note:v[S.note]||''}}
+let loadingScans=false;
+async function loadScans(){if(loadingScans||!token)return;loadingScans=true;const name=countName();
+  try{const nf=new Map(),nx=new Map();let offset;
+    do{const q=new URLSearchParams({pageSize:'100',returnFieldsByFieldId:'true',filterByFormula:`{Count}='${name}'`});if(offset)q.set('offset',offset);
+      const j=await api(SCANS+'?'+q);for(const r of j.records){const f=scanFromRec(r);if(f.unk||!f.rec)nx.set(f.id,f);else{const p=nf.get(f.rec);if(!p||f.at<p.at)nf.set(f.rec,f)}}offset=j.offset}while(offset);
+    if(name!==countName())return;
+    for(const q of queue)if(q.count===name){if(q.unk)nx.set(q.key,q);else if(!nf.has(q.rec))nf.set(q.rec,q)}
+    found=nf;extras=nx;renderAll();statusLine()}
+  catch(e){setStatus(errText(e))}finally{loadingScans=false}}
+function statusLine(){setStatus(queue.length?`${queue.length} scan${queue.length>1?'s':''} waiting to save`:`${slabs.length.toLocaleString()} slabs · saved`)}
+let flushing=false;
+async function flush(){if(flushing||!queue.length||!token)return;flushing=true;
+  try{while(queue.length){const batch=queue.slice(0,10);
+      const j=await api(SCANS,{method:'POST',body:JSON.stringify({typecast:true,records:batch.map(q=>({fields:{[S.serial]:q.s,[S.count]:q.count,[S.rec]:q.rec,[S.p]:q.p,[S.wh]:q.wh,[S.area]:q.area,[S.method]:q.method,[S.noLabel]:!!q.noLabel,[S.unk]:!!q.unk,[S.code]:q.code,[S.by]:q.byName,[S.at]:new Date(q.at).toISOString(),[S.st]:q.st,[S.note]:q.note}}))})});
+      batch.forEach((q,i)=>{const id=j.records[i]&&j.records[i].id;q.id=id;if(q.unk){extras.delete(q.key);if(q.count===countName())extras.set(id,q)}});
+      queue=queue.slice(batch.length);saveQ()}
+    statusLine();renderAll()}
+  catch(e){setStatus((e.status===0?'Offline. ':errText(e)+' ')+`${queue.length} waiting to save`)}finally{flushing=false}}
+setInterval(()=>{flush();if(!document.hidden&&token&&!queue.length)loadScans()},30000);
+addEventListener('online',flush);
+
+/* ---------- lookup ---------- */
+function tokens(raw){const t=String(raw||'').trim(),out=[t];try{const u=new URL(t);out.push(...u.pathname.split('/'),...u.searchParams.values(),u.hash.slice(1))}catch(e){}
+  out.push(...t.split(/[^A-Za-z0-9-]+/));return[...new Set(out.filter(Boolean))]}
+function lookup(raw){for(const k of tokens(raw)){if(/^rec[A-Za-z0-9]{14}$/.test(k)&&byId.has(k))return byId.get(k);const c=canonSerial(k);if(c&&bySerial.has(c))return bySerial.get(c);if(/^\d{6,9}$/.test(k)&&byHorus.has(k))return byHorus.get(k)}return null}
+function knownSerial(raw){for(const k of tokens(raw)){if(HORUS[k])return HORUS[k][0];const c=canonSerial(k);if(c)return c}return null}
+
+/* ---------- counting ---------- */
+const desc=s=>[s.p,s.w&&s.h?`${Math.round(s.w)}×${Math.round(s.h)}″`:'',s.t].filter(Boolean).join(' · ');
+const fmtT=ms=>new Date(ms).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+let actx=null;function beep(ok){try{if(!actx)return;const o=actx.createOscillator(),g=actx.createGain();o.connect(g);g.connect(actx.destination);o.frequency.value=ok?1320:220;g.gain.value=.25;o.start();o.stop(actx.currentTime+(ok?.09:.35))}catch(e){}
+  if(navigator.vibrate)try{navigator.vibrate(ok?40:[80,60,80])}catch(e){}}
+function showResult(kind,big,what,meta,acts,quiet){const r=$('result');r.className='result '+kind;
+  r.innerHTML=`<div class="big">${esc(big)}</div>${what?`<div class="what">${esc(what)}</div>`:''}${meta?`<div class="meta">${meta}</div>`:''}<div class="acts"></div>`;
+  const a=r.querySelector('.acts');for(const[label,fn,cls]of acts||[]){const b=document.createElement('button');b.type='button';b.textContent=label;if(cls)b.className=cls;b.onclick=fn;a.appendChild(b)}
+  if(!quiet&&kind)beep(kind==='ok')}
+function needArea(){if(here().area)return true;showResult('warn','Set the rack or area','','Type the rack you are counting (for example B1) at the top first.',[],true);return false}
+function enqueue(q){q.count=countName();q.byName=who();q.at=Date.now();queue.push(q);saveQ();statusLine();flush()}
+function save(s,method,code,extra){const h=here();const q={rec:s.id,s:s.s||'',p:s.p||'',st:s.st||'',wh:h.wh,area:h.area,method,code:String(code||'').slice(0,200),noLabel:!!(extra&&extra.noLabel),unk:false,note:(extra&&extra.note)||''};
+  enqueue(q);found.set(s.id,q);recentIds=[s.id,...recentIds.filter(x=>x!==s.id)].slice(0,30);renderAll()}
+async function undo(rec){const f=found.get(rec);if(!f)return;found.delete(rec);recentIds=recentIds.filter(x=>x!==rec);
+  const qi=queue.indexOf(f);if(qi>=0){queue.splice(qi,1);saveQ()}else if(f.id){try{await api(SCANS+'/'+f.id,{method:'DELETE'})}catch(e){found.set(rec,f);showResult('bad','Could not remove','',esc(errText(e)));renderAll();return}}
+  renderAll();statusLine();showResult('','Removed',f.s,'That slab is no longer counted.',[],true)}
+function countSlab(s,method,code,live){const prev=found.get(s.id),h=here();
+  if(prev){const same=prev.wh===h.wh&&prev.area===h.area;
+    showResult('warn','Already counted',`${s.s} · ${desc(s)}`,esc(`Counted ${fmtT(prev.at)} in ${prev.wh} ${prev.area}${prev.byName?' by '+prev.byName:''}.`)+(same?'':' <b>Now seen somewhere else.</b>'),
+      same?[]:[[`Move to ${h.area}`,async()=>{await undo(s.id);save(s,method,code,{note:'moved from '+prev.wh+' '+prev.area});showResult('ok','Moved',`${s.s} now in ${h.wh} ${h.area}`,'')}]],live&&same);return}
+  save(s,method,code);const notes=[];
+  if(s.st==='Sold')notes.push('<b>Airtable says this slab is Sold.</b>');if(s.st==='In Transit')notes.push('Airtable still says In Transit.');
+  if(s.wh&&s.wh!==h.wh)notes.push(esc(`Airtable has it in ${s.wh}.`));if(s.loc&&s.loc!==h.area)notes.push(esc(`Airtable rack: ${s.loc}.`));
+  showResult(s.st==='Sold'?'bad':notes.length?'warn':'ok',s.s,desc(s),[esc(`Counted in ${h.wh} ${h.area}`),...notes].join('<br>'),[['Undo',()=>undo(s.id),'ghost']]);
+  if(s.st!=='Sold'&&notes.length)beep(true)}
+let busy=false;
+async function handleCode(raw,live){raw=String(raw||'').trim();if(!raw||busy)return false;if(!needArea())return false;
+  let s=lookup(raw);
+  if(!s){const ser=knownSerial(raw);if(ser){busy=true;if(!live)showResult('','Checking Airtable…',ser,'',[],true);s=await findSold(ser);busy=false;if(s){byId.set(s.id,s);bySerial.set(canonSerial(s.s),s)}}}
+  if(s){countSlab(s,live?'camera':'typed',raw,live);return true}
+  showResult('bad','Not recognized',raw.slice(0,60),'This code does not match a slab in Airtable. If the slab is really here, record it so it shows on the reconciliation.',[['Record unknown slab',()=>recordUnknown(raw),'pri']],live);return false}
+async function recordUnknown(code){const ok=await ask('Unknown slab',`<label for="uNote">What's on the slab (lot, product, size)</label><input id="uNote">`);if(!ok)return;const h=here();
+  const q={key:'q'+Date.now(),rec:'',s:String(code).slice(0,60),p:'',st:'',wh:h.wh,area:h.area,method:'unknown',code:String(code).slice(0,200),noLabel:false,unk:true,note:($('uNote').value||'').slice(0,300)};
+  enqueue(q);extras.set(q.key,q);renderAll();showResult('warn','Recorded as unknown',q.s,esc(`${h.wh} ${h.area}`),[],true)}
+function ask(title,html){return new Promise(res=>{$('dlgT').textContent=title;$('dlgB').innerHTML=html;const d=$('dlg');d.onclose=()=>res(d.returnValue==='ok'?true:null);d.returnValue='';d.showModal()})}
+$('scanForm').onsubmit=async e=>{e.preventDefault();const v=$('scanIn').value;$('scanIn').value='';await handleCode(v,false)};
+
+/* ---------- camera ---------- */
+let stream=null,scanTimer=null,lastCode='',lastAt=0,holdUntil=0,torchOn=false;
+const cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
+let detector=null;try{if('BarcodeDetector'in window)detector=new BarcodeDetector({formats:['qr_code']})}catch(e){}
+async function startCam(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume()}catch(e){}
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$('camTxt').textContent='This browser cannot use the camera here. Open the page in Safari or Chrome over https.';return}
+  try{stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}})}
+  catch(e){$('camTxt').textContent=e.name==='NotAllowedError'?'Camera access was blocked. Allow the camera for this site in the browser settings, then try again.':'Could not start the camera ('+e.name+').';return}
+  const v=$('video');v.srcObject=stream;try{await v.play()}catch(e){}
+  $('camMsg').hidden=true;$('camStop').hidden=false;
+  const tr=stream.getVideoTracks()[0];const caps=tr.getCapabilities?tr.getCapabilities():{};$('torchBtn').hidden=!caps.torch;
+  try{if(caps.focusMode&&caps.focusMode.includes('continuous'))await tr.applyConstraints({advanced:[{focusMode:'continuous'}]})}catch(e){}
+  clearInterval(scanTimer);scanTimer=setInterval(tick,140)}
+function stopCam(){clearInterval(scanTimer);if(stream)for(const t of stream.getTracks())t.stop();stream=null;$('video').srcObject=null;$('camMsg').hidden=false;$('camStop').hidden=true;$('torchBtn').hidden=true;$('camTxt').textContent='Camera stopped.'}
+let ticking=false;
+async function tick(){if(ticking||busy||document.hidden||!stream||$('v-scan').hidden||$('dlg').open)return;const v=$('video');if(!v.videoWidth)return;if(Date.now()<holdUntil)return;ticking=true;
+  try{const m=Math.min(v.videoWidth,v.videoHeight);let code=null;
+    for(const[f,N]of detector?[[.72,640]]:[[.5,480],[.72,320],[.36,400],[.9,320]]){const side=m*f;cv.width=cv.height=N;cx.drawImage(v,(v.videoWidth-side)/2,(v.videoHeight-side)/2,side,side,0,0,N,N);
+      if(detector){try{const r=await detector.detect(cv);if(r[0])code=r[0].rawValue}catch(e){detector=null}}
+      else{const d=cx.getImageData(0,0,N,N);const r=jsQR(d.data,N,N,{inversionAttempts:'dontInvert'});if(r&&r.data)code=r.data}
+      if(code)break}
+    if(code){const now=Date.now();if(code===lastCode&&now-lastAt<5000){lastAt=now}else{lastCode=code;lastAt=now;const ok=await handleCode(code,true);if(ok){holdUntil=Date.now()+900;$('cam').classList.add('hit');setTimeout(()=>$('cam').classList.remove('hit'),600)}}}}
+  finally{ticking=false}}
+$('camStart').onclick=startCam;$('camStop').onclick=stopCam;
+$('torchBtn').onclick=async()=>{try{torchOn=!torchOn;await stream.getVideoTracks()[0].applyConstraints({advanced:[{torch:torchOn}]})}catch(e){}};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&stream&&stream.getVideoTracks()[0].readyState==='ended'){stopCam();startCam()}});
+
+/* ---------- no label ---------- */
+let lotTimer;$('lotIn').oninput=()=>{clearTimeout(lotTimer);lotTimer=setTimeout(renderLot,200)};
+function renderLot(){const q=$('lotIn').value.trim().toLowerCase(),out=$('lotOut');if(!q){out.innerHTML='';return}
+  const hits=slabs.filter(s=>(s.l||'')===q||(!/^\d+$/.test(q)&&(s.p||'').toLowerCase().includes(q)));
+  if(!hits.length){out.innerHTML=`<p class="note">No unsold slabs match "${esc(q)}".</p>`;return}
+  const lots=new Map();for(const s of hits){if(!lots.has(s.l))lots.set(s.l,[]);lots.get(s.l).push(s)}
+  const keys=[...lots.keys()].sort();if(keys.length>25){out.innerHTML=`<p class="note">${keys.length} lots match. Type more.</p>`;return}
+  out.innerHTML=keys.map(l=>{const arr=lots.get(l).sort((a,b)=>(+a.n||0)-(+b.n||0)),c=arr.filter(s=>found.has(s.id)).length;
+    return `<h2>Lot ${esc(l)} <small>${esc(arr[0].p||'')} · ${c}/${arr.length} counted</small></h2><ul class="list">${arr.map(s=>{const f=found.get(s.id);
+      return `<li><div><div class="t">Slab ${esc(s.n)}<span class="chip">${esc(s.st||'')}</span>${s.wh?`<span class="chip">${esc(s.wh)}${s.loc?' '+esc(s.loc):''}</span>`:''}</div><div class="m">${esc(desc(s))}${f?esc(` · counted ${f.wh} ${f.area}${f.byName?' by '+f.byName:''}`):''}</div></div><button class="toggle${f?' on':''}" data-id="${esc(s.id)}">${f?'Counted':'Found here'}</button></li>`}).join('')}</ul>`}).join('')}
+$('lotOut').onclick=async e=>{const b=e.target.closest('button[data-id]');if(!b)return;const id=b.dataset.id,s=byId.get(id);if(!s)return;
+  if(found.has(id)){if(await ask('Uncount this slab?',`<p>${esc(s.s)} will no longer be counted.</p>`))await undo(id);renderLot();return}
+  if(!here().area){$('areaIn').focus();return}save(s,'manual','',{noLabel:true});renderLot()};
+
+/* ---------- reconcile ---------- */
+function recData(){const whF=$('rWh').value,tr=$('rTransit').value==='yes';
+  const expected=slabs.filter(s=>s.st!=='Sold'&&(tr||s.st!=='In Transit')&&(whF==='all'||s.wh===whF||!s.wh)),expIds=new Set(expected.map(s=>s.id));
+  const cnt=[...found.values()].filter(f=>whF==='all'||f.wh===whF),matched=cnt.filter(f=>expIds.has(f.rec));
+  const missing=expected.filter(s=>!found.has(s.id));
+  const unexpected=cnt.filter(f=>!expIds.has(f.rec)).map(f=>({...f,why:f.st==='Sold'?'Sold in Airtable':f.st==='In Transit'?'In Transit in Airtable':byId.has(f.rec)?'Airtable has it in '+(byId.get(f.rec).wh||'?'):'Not in the unsold list'}));
+  const moved=matched.filter(f=>{const s=byId.get(f.rec);return s&&((s.wh&&s.wh!==f.wh)||(s.loc&&s.loc!==f.area))});
+  return{expected,matched,missing,unexpected,moved,labels:cnt.filter(f=>f.noLabel),unk:[...extras.values()].filter(x=>whF==='all'||x.wh===whF),whF,tr}}
+function groupSerials(fs){const m=new Map();for(const f of fs){const[l,n]=String(f.s).split('-');if(!m.has(l))m.set(l,[]);m.get(l).push(+n)}return[...m.entries()].sort().map(([l,a])=>`Lot ${l}: ${a.sort((x,y)=>x-y).join(', ')}`).join(' · ')}
+function renderRec(){if($('v-reconcile').hidden)return;const out=$('recOut'),d=recData(),pct=d.expected.length?Math.round(d.matched.length/d.expected.length*100):0;
+  $('rNote').textContent=`Count "${countName()}". Expected = not Sold${d.tr?'':' and not In Transit'}${d.whF==='all'?'':`, in ${d.whF} or with no warehouse set`}. Inventory loaded ${invAt?fmtT(invAt):'—'}.`;
+  const fig=(n,l,c)=>`<div class="fig ${c||''}"><b>${n.toLocaleString()}</b><span>${l}</span></div>`;
+  const byLot=new Map();for(const s of d.missing){if(!byLot.has(s.l))byLot.set(s.l,[]);byLot.get(s.l).push(s)}
+  const lotRows=[...byLot.entries()].sort((a,b)=>b[1].length-a[1].length);
+  out.innerHTML=`<div class="figs">${fig(d.expected.length,'Expected')}${fig(d.matched.length,`Counted (${pct}%)`,'good')}${fig(d.missing.length,'Not found yet','hot')}${fig(d.unexpected.length+d.unk.length,'Unexpected','hot')}${fig(d.moved.length,'Different location')}${fig(d.labels.length,'Need QR labels')}</div>
+  <h2>Not found yet <small>${d.missing.length} slabs in ${byLot.size} lots</small></h2>
+  ${lotRows.length?`<div class="scroll"><table><thead><tr><th>Lot</th><th>Product</th><th>#</th><th>Slabs</th></tr></thead><tbody>${lotRows.slice(0,150).map(([l,a])=>`<tr><td>${esc(l)}</td><td>${esc(a[0].p||'')}</td><td>${a.length}</td><td>${esc(a.map(s=>+s.n).sort((x,y)=>x-y).join(', '))}</td></tr>`).join('')}</tbody></table></div>${lotRows.length>150?'<p class="note">First 150 lots shown. The CSV has everything.</p>':''}`:'<p class="note">Nothing missing.</p>'}
+  <h2>Unexpected <small>counted but not expected</small></h2>
+  ${d.unexpected.length+d.unk.length?`<div class="scroll"><table><thead><tr><th>Slab</th><th>Why</th><th>Where</th></tr></thead><tbody>${d.unexpected.map(f=>`<tr><td>${esc(f.s)}<br><span class="note">${esc(f.p)}</span></td><td>${esc(f.why)}</td><td>${esc(f.wh+' '+f.area)}</td></tr>`).join('')}${d.unk.map(x=>`<tr><td>${esc(x.s)}<br><span class="note">${esc(x.note)}</span></td><td>Code not in Airtable</td><td>${esc(x.wh+' '+x.area)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="note">None.</p>'}
+  <h2>Different location <small>Airtable vs counted</small></h2>
+  ${d.moved.length?`<div class="scroll"><table><thead><tr><th>Slab</th><th>Airtable</th><th>Counted</th></tr></thead><tbody>${d.moved.map(f=>{const s=byId.get(f.rec);return `<tr><td>${esc(f.s)}</td><td>${esc([s.wh,s.loc].filter(Boolean).join(' '))}</td><td>${esc(f.wh+' '+f.area)}</td></tr>`}).join('')}</tbody></table></div>`:'<p class="note">None.</p>'}
+  <h2>Need QR labels <small>counted by lot</small></h2>${d.labels.length?`<p>${esc(groupSerials(d.labels))}</p>`:'<p class="note">None.</p>'}`}
+$('rWh').onchange=renderRec;$('rTransit').onchange=renderRec;
+function csv(){const d=recData(),rows=[['Result','Serial','Lot','Slab','Product','Airtable status','Airtable warehouse','Airtable rack','Counted warehouse','Counted rack','Method','Needs label','Counted by','Counted at','Note','Airtable record']];
+  const q=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v},ms=new Set(d.missing.map(s=>s.id)),mv=new Set(d.moved.map(f=>f.rec));
+  for(const s of d.expected){const f=found.get(s.id);rows.push([ms.has(s.id)?'Not found':mv.has(s.id)?'Counted, different location':'Counted',s.s,s.l,s.n,s.p,s.st,s.wh,s.loc,f?.wh,f?.area,f?.method,f?.noLabel?'yes':'',f?.byName,f?new Date(f.at).toLocaleString():'',f?.note,s.id])}
+  for(const f of d.unexpected)rows.push(['Unexpected: '+f.why,f.s,String(f.s).split('-')[0],String(f.s).split('-')[1],f.p,f.st,'','',f.wh,f.area,f.method,f.noLabel?'yes':'',f.byName,new Date(f.at).toLocaleString(),f.note,f.rec]);
+  for(const x of d.unk)rows.push(['Unexpected: code not in Airtable',x.s,'','','','','','',x.wh,x.area,'','',x.byName,new Date(x.at).toLocaleString(),x.note,'']);
+  return rows.map(r=>r.map(q).join(',')).join('\n')}
+$('csvBtn').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv()],{type:'text/csv'}));a.download=`slab-count-${countName().replace(/\s+/g,'-')}-${new Date().toLocaleDateString('en-CA')}.csv`;document.body.appendChild(a);a.click();a.remove()};
+$('copyBtn').onclick=async()=>{try{await navigator.clipboard.writeText(csv());$('copyBtn').textContent='Copied';setTimeout(()=>$('copyBtn').textContent='Copy CSV',1500)}catch(e){}};
+$('reloadBtn').onclick=async()=>{$('reloadBtn').disabled=true;try{await loadInventory();await loadScans()}catch(e){setStatus(errText(e))}$('reloadBtn').disabled=false};
+
+/* ---------- log ---------- */
+$('logQ').oninput=renderLog;
+function renderLog(){if($('v-log').hidden)return;const q=$('logQ').value.trim().toLowerCase();
+  const all=[...found.values()].concat([...extras.values()]).sort((a,b)=>b.at-a.at).filter(f=>!q||[f.s,f.area,f.wh,f.byName,f.p].join(' ').toLowerCase().includes(q));
+  $('logOut').innerHTML=all.length?`<p class="note">${all.length.toLocaleString()} entries${all.length>300?', newest 300 shown':''}</p><ul class="list">${all.slice(0,300).map(f=>`<li><div><div class="t">${esc(f.s)}${f.unk?'<span class="chip bad">unknown</span>':''}${f.noLabel?'<span class="chip warn">needs label</span>':''}${f.st==='Sold'?'<span class="chip bad">sold</span>':''}${f.id?'':'<span class="chip">saving</span>'}</div><div class="m">${esc([f.p||f.note,f.wh+' '+f.area,f.byName,fmtT(f.at)].filter(Boolean).join(' · '))}</div></div>${f.unk?'':`<button class="dan" data-del="${esc(f.rec)}">Remove</button>`}</li>`).join('')}</ul>`:'<p class="note">Nothing counted yet.</p>'}
+$('logOut').onclick=async e=>{const b=e.target.closest('button[data-del]');if(!b)return;if(await ask('Remove this entry?','<p>It will no longer be part of the count.</p>'))await undo(b.dataset.del)};
+
+/* ---------- settings ---------- */
+$('linkBtn').onclick=async()=>{const u=location.origin+location.pathname+'#k='+encodeURIComponent(token)+'&c='+encodeURIComponent(countName());try{await navigator.clipboard.writeText(u);$('setMsg').textContent='Setup link copied.'}catch(e){$('setMsg').textContent=u}};
+$('forgetBtn').onclick=()=>{ls.del('tok');ls.del('inv');token='';stopCam();$('app').hidden=true;$('setup').hidden=false;setStatus('Not connected')};
+
+/* ---------- render / route ---------- */
+function renderAll(){const exp=slabs.filter(s=>s.st!=='In Transit'&&s.st!=='Sold').length,n=found.size;
+  $('progTxt').textContent=`${n.toLocaleString()} of ${exp.toLocaleString()} counted${extras.size?` · ${extras.size} unknown`:''}`;$('progBar').style.width=Math.min(100,exp?n/exp*100:0)+'%';
+  $('recent').innerHTML=recentIds.filter(id=>found.has(id)).slice(0,10).map(id=>{const f=found.get(id);return `<li><div><div class="t">${esc(f.s)}</div><div class="m">${esc([f.p,f.wh+' '+f.area].join(' · '))}</div></div><button class="ghost" data-undo="${esc(id)}">Undo</button></li>`}).join('')||'<li><div class="m">Nothing yet.</div></li>';
+  if(!$('v-nolabel').hidden)renderLot();renderRec();renderLog()}
+$('recent').onclick=e=>{const b=e.target.closest('button[data-undo]');if(b)undo(b.dataset.undo)};
+const VIEWS=['scan','nolabel','reconcile','log','settings'];
+function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'scan';for(const x of VIEWS)$('v-'+x).hidden=x!==v;
+  for(const a of $('tabs').querySelectorAll('a')){if(a.getAttribute('href')==='#'+v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')}renderAll()}
+addEventListener('hashchange',route);
+
+/* ---------- boot ---------- */
+async function boot(){if(!token){$('setup').hidden=false;$('app').hidden=true;setStatus('Not connected');return}
+  $('setup').hidden=true;$('app').hidden=false;route();
+  try{const c=JSON.parse(ls.get('inv','null'));if(c&&c.slabs){index(c.slabs);invAt=c.at;renderAll()}}catch(e){}
+  try{await loadInventory();await loadScans();flush()}
+  catch(e){if(e.status===401||e.status===403||e.status===404){if(!slabs.length){$('setup').hidden=false;$('app').hidden=true;$('setupErr').textContent=errText(e)}}setStatus(errText(e)+(slabs.length?' Using the last loaded list.':''))}}
+$('tokBtn').onclick=()=>{const t=$('tokIn').value.trim();if(!t)return;token=t;ls.set('tok',t);$('setupErr').textContent='';boot()};
+boot();
+}
+</script>
+</body>
+</html>
