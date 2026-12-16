@@ -107,8 +107,8 @@ dialog::backdrop{background:#0008}
 </section>
 
 <section id="v-nolabel" hidden>
-  <p class="note">For slabs without a QR label. Type the lot number on the slab, then tap each slab you can see.</p>
-  <label for="lotIn">Lot number or product name</label><input id="lotIn" placeholder="e.g. 1703 or Calacatta" autocomplete="off">
+  <p class="note">Lots with slabs that have no QR label. Tap a lot, then tap each slab you can see.</p>
+  <label for="lotIn">Find a lot or product</label><div class="scanrow" style="margin-top:0"><input id="lotIn" placeholder="e.g. 1703 or Calacatta" autocomplete="off" inputmode="search"><button id="lotClear" type="button" class="ghost">All lots</button></div>
   <div id="lotOut"></div>
 </section>
 
@@ -159,7 +159,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 /* setup link: #k=<token>&c=<count> */
 {const h=location.hash.slice(1);if(/(^|&)k=/.test(h)){const q=new URLSearchParams(h);if(q.get('k'))ls.set('tok',q.get('k'));if(q.get('c'))ls.set('count',q.get('c'));history.replaceState(null,'',location.pathname+location.search)}}
 let token=ls.get('tok','');
-let slabs=[],byId=new Map(),bySerial=new Map(),byHorus=new Map();
+let slabs=[],byId=new Map(),bySerial=new Map(),byHorus=new Map(),labeled=new Set();
 let found=new Map(),extras=new Map(),recentIds=[],invAt=0;
 let queue=[];try{queue=JSON.parse(ls.get('queue','[]'))}catch(e){}
 const saveQ=()=>ls.set('queue',JSON.stringify(queue));
@@ -191,7 +191,8 @@ function norm(r){const v=r.fields||{},o={id:r.id};for(const[k,[fid,name]]of Obje
 function canonSerial(s){const m=String(s||'').trim().toUpperCase().replace(/^IS-/,'').match(/^(\d{3,5})\s*-\s*0*(\d{1,3})$/);return m?m[1]+'-'+m[2]:null}
 function index(list){slabs=list;byId=new Map();bySerial=new Map();byHorus=new Map();
   for(const s of list){byId.set(s.id,s);const c=canonSerial(s.s);if(c)bySerial.set(c,s);if(s.hz)byHorus.set(s.hz,s)}
-  for(const[hz,sers]of Object.entries(HORUS)){if(byHorus.has(hz))continue;for(const c of sers){const x=bySerial.get(c);if(x){byHorus.set(hz,x);break}}}}
+  for(const[hz,sers]of Object.entries(HORUS)){if(byHorus.has(hz))continue;for(const c of sers){const x=bySerial.get(c);if(x){byHorus.set(hz,x);break}}}
+  labeled=new Set([...byHorus.values()].map(x=>x.id))}
 const invQS=()=>{const q=new URLSearchParams({pageSize:'100',returnFieldsByFieldId:'true',cellFormat:'string',timeZone:'America/New_York',userLocale:'en-us'});for(const[fid]of Object.values(F))q.append('fields[]',fid);return q};
 async function loadInventory(){const all=[];let offset;
   do{setStatus(`Loading inventory… ${all.length}`);const q=invQS();q.set('filterByFormula',"NOT({Status}='Sold')");if(offset)q.set('offset',offset);
@@ -307,17 +308,23 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&stream&&s
 
 /* ---------- no label ---------- */
 let lotTimer;$('lotIn').oninput=()=>{clearTimeout(lotTimer);lotTimer=setTimeout(renderLot,200)};
-function renderLot(){const q=$('lotIn').value.trim().toLowerCase(),out=$('lotOut');if(!q){out.innerHTML='';return}
+const hasQR=s=>!!s.hz||labeled.has(s.id);
+function renderLotList(out){const lots=new Map();for(const s of slabs){if(s.st==='Sold'||hasQR(s))continue;let o=lots.get(s.l);if(!o)lots.set(s.l,o={l:s.l,p:s.p||'',n:0,left:0,wh:new Set()});o.n++;if(!found.has(s.id))o.left++;if(s.wh)o.wh.add(s.wh+(s.loc?' '+s.loc:''))}
+  const arr=[...lots.values()].sort((a,b)=>(a.left?0:1)-(b.left?0:1)||a.l.localeCompare(b.l,undefined,{numeric:true}));
+  const left=arr.reduce((t,o)=>t+o.left,0);
+  out.innerHTML=arr.length?`<p class="note">${left.toLocaleString()} unlabeled slabs left to count in ${arr.filter(o=>o.left).length} lots.</p><ul class="list">${arr.map(o=>`<li><div><div class="t">Lot ${esc(o.l)}${o.left?'':'<span class="chip">done</span>'}</div><div class="m">${esc([o.p,[...o.wh].slice(0,3).join(', ')].filter(Boolean).join(' · '))}</div></div><button class="${o.left?'pri':'ghost'}" data-lot="${esc(o.l)}">${o.left?o.left+' left':o.n+' counted'}</button></li>`).join('')}</ul>`:'<p class="note">Every unsold slab has a QR label.</p>'}
+function renderLot(){const q=$('lotIn').value.trim().toLowerCase(),out=$('lotOut');$('lotClear').hidden=!q;if(!q){renderLotList(out);return}
   const hits=slabs.filter(s=>(s.l||'')===q||(!/^\d+$/.test(q)&&(s.p||'').toLowerCase().includes(q)));
   if(!hits.length){out.innerHTML=`<p class="note">No unsold slabs match "${esc(q)}".</p>`;return}
   const lots=new Map();for(const s of hits){if(!lots.has(s.l))lots.set(s.l,[]);lots.get(s.l).push(s)}
   const keys=[...lots.keys()].sort();if(keys.length>25){out.innerHTML=`<p class="note">${keys.length} lots match. Type more.</p>`;return}
-  out.innerHTML=keys.map(l=>{const arr=lots.get(l).sort((a,b)=>(+a.n||0)-(+b.n||0)),c=arr.filter(s=>found.has(s.id)).length;
+  out.innerHTML=keys.map(l=>{const arr=lots.get(l).sort((a,b)=>hasQR(a)-hasQR(b)||(+a.n||0)-(+b.n||0)),c=arr.filter(s=>found.has(s.id)).length;
     return `<h2>Lot ${esc(l)} <small>${esc(arr[0].p||'')} · ${c}/${arr.length} counted</small></h2><ul class="list">${arr.map(s=>{const f=found.get(s.id);
-      return `<li><div><div class="t">Slab ${esc(s.n)}<span class="chip">${esc(s.st||'')}</span>${s.wh?`<span class="chip">${esc(s.wh)}${s.loc?' '+esc(s.loc):''}</span>`:''}</div><div class="m">${esc(desc(s))}${f?esc(` · counted ${f.wh} ${f.area}${f.byName?' by '+f.byName:''}`):''}</div></div><button class="toggle${f?' on':''}" data-id="${esc(s.id)}">${f?'Counted':'Found here'}</button></li>`}).join('')}</ul>`}).join('')}
-$('lotOut').onclick=async e=>{const b=e.target.closest('button[data-id]');if(!b)return;const id=b.dataset.id,s=byId.get(id);if(!s)return;
+      return `<li><div><div class="t">Slab ${esc(s.n)}${hasQR(s)?'<span class="chip">has QR</span>':'<span class="chip warn">no QR</span>'}<span class="chip">${esc(s.st||'')}</span>${s.wh?`<span class="chip">${esc(s.wh)}${s.loc?' '+esc(s.loc):''}</span>`:''}</div><div class="m">${esc(desc(s))}${f?esc(` · counted ${f.wh} ${f.area}${f.byName?' by '+f.byName:''}`):''}</div></div><button class="toggle${f?' on':''}" data-id="${esc(s.id)}">${f?'Counted':'Found here'}</button></li>`}).join('')}</ul>`}).join('')}
+$('lotClear').onclick=()=>{$('lotIn').value='';renderLot();scrollTo(0,0)};
+$('lotOut').onclick=async e=>{const lb=e.target.closest('button[data-lot]');if(lb){$('lotIn').value=lb.dataset.lot;renderLot();scrollTo(0,0);return}const b=e.target.closest('button[data-id]');if(!b)return;const id=b.dataset.id,s=byId.get(id);if(!s)return;
   if(found.has(id)){if(await ask('Uncount this slab?',`<p>${esc(s.s)} will no longer be counted.</p>`))await undo(id);renderLot();return}
-  if(!here().area){$('areaIn').focus();return}save(s,'manual','',{noLabel:true});renderLot()};
+  if(!here().area){$('areaIn').focus();return}save(s,'manual','',{noLabel:!hasQR(s)});renderLot()};
 
 /* ---------- reconcile ---------- */
 function recData(){const whF=$('rWh').value,tr=$('rTransit').value==='yes';
