@@ -147,7 +147,7 @@ dialog::backdrop{background:#0008}
 <script>
 {
 const BASE='appuC5BglD0WwuliD',INV='tblRfJQboKeoLAmZe',SCANS='tblSGhPTa4HzbAByB',API='https://api.airtable.com/v0/';
-const F={s:['fldRbHMd8DDnylTJy','Serial Number'],p:['fldawo3OwEiYLA0uD','Product (From Lots)'],n:['fldJBJ4AvjbFCh1yW','Slab Number'],st:['fldn2MDpz1qh7lQ3x','Status'],wh:['fldSbCCOs2CbZDVmD','Warehouse'],loc:['fldMnfRS4afVcaaGm','Location'],w:['fldYt8GX2JaPycLbv','Width (in)'],h:['fldFaa5sY7Dn9Uaww','Height (in)'],t:['fldnK0UqUUGhhtY0n','Thickness (From Lots)'],hz:['fld6Qc8tJm9fObO4d','Horus Scan ID']};
+const F={s:['fldRbHMd8DDnylTJy','Serial Number'],p:['fldawo3OwEiYLA0uD','Product (From Lots)'],n:['fldJBJ4AvjbFCh1yW','Slab Number'],st:['fldn2MDpz1qh7lQ3x','Status'],wh:['fldSbCCOs2CbZDVmD','Warehouse'],loc:['fldMnfRS4afVcaaGm','Location'],w:['fldYt8GX2JaPycLbv','Width (in)'],h:['fldFaa5sY7Dn9Uaww','Height (in)'],t:['fldnK0UqUUGhhtY0n','Thickness (From Lots)'],hz:['fld6Qc8tJm9fObO4d','Horus Scan ID'],ss:['fldu4iEOGuntyfFnu','Sales Stage'],dd:['fldwSLS6VrFeynpOy','Delivery Date']};
 const S={serial:'fld6u1XSS6RMehhb0',count:'fldVCkfGE5RMTyOpK',rec:'fldtJLV12hkTcw4yG',p:'fldRmlCDCt9dSj8dT',wh:'fldC33qsh0kvUH8r7',area:'fldqRdgO4FZLk7YyR',method:'fld2phmW5IYAVT7be',noLabel:'fldumuWcR4rPkqLEc',unk:'fldAAQSNCDL1YFhHq',code:'fldmz97hVr0gViQfx',by:'fldMVXVDY1exMMIJM',at:'fldfe4grwjTMaI6Ay',st:'fldUntSf9u1Sox5fH',note:'fldbjJ27PNPn3VIzP'};
 const HORUS=/*HORUS*/{};
 const AREAS='A1 A2 A3 A4 A5 A6 A7 A8 A9 A10 B1 B2 B3 B4 B5 B6 B7 B8 B9 B10 C1 C2 C3 C4 C5 C6 C7 C8 C9 C10 D1 D2 D3 D4 D5 D6 D7 D8 D9 D10 E1 E2 E3 E4 E5 E6 E7 E8 E9 E10 R S1 S2 S3 S4 S5 S6 X1 X2 Y1 Y2'.split(' ');
@@ -188,6 +188,11 @@ function errText(e){return e.status===401?'Airtable rejected the token. Check it
 const txt=v=>v==null?'':Array.isArray(v)?v.map(txt).join(', '):typeof v==='object'?(v.name||v.text||''):String(v);
 function norm(r){const v=r.fields||{},o={id:r.id};for(const[k,[fid,name]]of Object.entries(F)){const x=txt(v[fid]??v[name]).trim();if(x)o[k]=x}
   if(o.s)o.l=o.s.split('-')[0];return o}
+/* Sold slabs: 'due' = sold but still expected in the warehouse; 'gone' = should have left; 'check' = no delivery record */
+function soldClass(s){if(s.st!=='Sold')return null;const stage=s.ss||'',t=s.dd?Date.parse(s.dd):NaN,d0=new Date();d0.setHours(0,0,0,0);
+  if(/Delivered|Loaded/i.test(stage))return'gone';if(!isNaN(t)&&t<d0.getTime())return'gone';if(stage||!isNaN(t))return'due';return'check'}
+const soldText=s=>{const c=soldClass(s);return c==='due'?`Sold${s.ss?' ('+s.ss+')':''}, not delivered yet`:c==='gone'?(/Delivered|Loaded/i.test(s.ss||'')?`Sold and marked ${s.ss}`:`Sold, delivery date ${s.dd} has passed`):c==='check'?'Sold, no delivery record':''};
+const isExpected=s=>s.st!=='Sold'||soldClass(s)==='due';
 function canonSerial(s){const m=String(s||'').trim().toUpperCase().replace(/^IS-/,'').match(/^(\d{3,5})\s*-\s*0*(\d{1,3})$/);return m?m[1]+'-'+m[2]:null}
 function index(list){slabs=list;byId=new Map();bySerial=new Map();byHorus=new Map();
   for(const s of list){byId.set(s.id,s);const c=canonSerial(s.s);if(c)bySerial.set(c,s);if(s.hz)byHorus.set(s.hz,s)}
@@ -197,10 +202,12 @@ const invQS=()=>{const q=new URLSearchParams({pageSize:'100',returnFieldsByField
 async function loadInventory(){const all=[];let offset;
   do{setStatus(`Loading inventory… ${all.length}`);const q=invQS();q.set('filterByFormula',"NOT({Status}='Sold')");if(offset)q.set('offset',offset);
     const j=await api(INV+'?'+q);all.push(...j.records.map(norm));offset=j.offset}while(offset);
+  try{offset=undefined;do{const q=invQS();q.set('filterByFormula',"AND({Status}='Sold',OR({Sales Stage}&''!='',{Delivery Date}!=BLANK()),FIND('Delivered',{Sales Stage}&'')=0,FIND('Loaded',{Sales Stage}&'')=0)");if(offset)q.set('offset',offset);
+      const j=await api(INV+'?'+q);all.push(...j.records.map(norm).filter(x=>soldClass(x)==='due'));offset=j.offset}while(offset);soldErr=''}catch(e){soldErr=errText(e)}
   index(all);invAt=Date.now();try{ls.set('inv',JSON.stringify({at:invAt,slabs:all}))}catch(e){}renderAll()}
 async function findSold(serial){const q=invQS();q.set('pageSize','3');q.set('filterByFormula',`{Serial Number}='${serial}'`);try{const j=await api(INV+'?'+q);return j.records[0]?norm(j.records[0]):null}catch(e){return null}}
 function scanFromRec(r){const v=r.fields||{};return{id:r.id,rec:v[S.rec]||'',s:v[S.serial]||'',p:v[S.p]||'',wh:v[S.wh]||'',area:v[S.area]||'',method:v[S.method]||'',noLabel:!!v[S.noLabel],unk:!!v[S.unk],code:v[S.code]||'',byName:v[S.by]||'',at:Date.parse(v[S.at])||Date.parse(r.createdTime)||0,st:v[S.st]||'',note:v[S.note]||''}}
-let loadingScans=false;
+let loadingScans=false,soldErr='';
 async function loadScans(){if(loadingScans||!token)return;loadingScans=true;const name=countName();
   try{const nf=new Map(),nx=new Map();let offset;
     do{const q=new URLSearchParams({pageSize:'100',returnFieldsByFieldId:'true',filterByFormula:`{Count}='${name}'`});if(offset)q.set('offset',offset);
@@ -238,7 +245,7 @@ function showResult(kind,big,what,meta,acts,quiet){const r=$('result');r.classNa
   if(!quiet&&kind)beep(kind==='ok')}
 function needArea(){if(here().area)return true;showResult('warn','Set the rack or area','','Type the rack you are counting (for example B1) at the top first.',[],true);return false}
 function enqueue(q){q.count=countName();q.byName=who();q.at=Date.now();queue.push(q);saveQ();statusLine();flush()}
-function save(s,method,code,extra){const h=here();const q={rec:s.id,s:s.s||'',p:s.p||'',st:s.st||'',wh:h.wh,area:h.area,method,code:String(code||'').slice(0,200),noLabel:!!(extra&&extra.noLabel),unk:false,note:(extra&&extra.note)||''};
+function save(s,method,code,extra){const h=here();const q={rec:s.id,s:s.s||'',p:s.p||'',st:soldText(s)||s.st||'',wh:h.wh,area:h.area,method,code:String(code||'').slice(0,200),noLabel:!!(extra&&extra.noLabel),unk:false,note:(extra&&extra.note)||''};
   enqueue(q);found.set(s.id,q);recentIds=[s.id,...recentIds.filter(x=>x!==s.id)].slice(0,30);renderAll()}
 async function undo(rec){const f=found.get(rec);if(!f)return;found.delete(rec);recentIds=recentIds.filter(x=>x!==rec);
   const qi=queue.indexOf(f);if(qi>=0){queue.splice(qi,1);saveQ()}else if(f.id){try{await api(SCANS+'/'+f.id,{method:'DELETE'})}catch(e){found.set(rec,f);showResult('bad','Could not remove','',esc(errText(e)));renderAll();return}}
@@ -248,10 +255,10 @@ function countSlab(s,method,code,live){const prev=found.get(s.id),h=here();
     showResult('warn','Already counted',`${s.s} · ${desc(s)}`,esc(`Counted ${fmtT(prev.at)} in ${prev.wh} ${prev.area}${prev.byName?' by '+prev.byName:''}.`)+(same?'':' <b>Now seen somewhere else.</b>'),
       same?[]:[[`Move to ${h.area}`,async()=>{await undo(s.id);save(s,method,code,{note:'moved from '+prev.wh+' '+prev.area});showResult('ok','Moved',`${s.s} now in ${h.wh} ${h.area}`,'')}]],live&&same);return}
   save(s,method,code);noteScan(s);const notes=[];
-  if(s.st==='Sold')notes.push('<b>Airtable says this slab is Sold.</b>');if(s.st==='In Transit')notes.push('Airtable still says In Transit.');
+  const sc=soldClass(s);if(sc)notes.push(sc==='due'?esc(soldText(s)+'.'):'<b>'+esc(soldText(s))+'.</b>');if(s.st==='In Transit')notes.push('Airtable still says In Transit.');
   if(s.wh&&s.wh!==h.wh)notes.push(esc(`Airtable has it in ${s.wh}.`));if(s.loc&&s.loc!==h.area)notes.push(esc(`Airtable rack: ${s.loc}.`));
-  showResult(s.st==='Sold'?'bad':notes.length?'warn':'ok',s.s,desc(s),[esc(`Counted in ${h.wh} ${h.area}`),...notes].join('<br>'),[['Undo',()=>undo(s.id),'ghost']]);
-  if(s.st!=='Sold'&&notes.length)beep(true)}
+  showResult(sc==='gone'?'bad':sc==='due'?'ok':notes.length?'warn':'ok',s.s,desc(s),[esc(`Counted in ${h.wh} ${h.area}`),...notes].join('<br>'),[['Undo',()=>undo(s.id),'ghost']]);
+  if(sc!=='gone'&&sc!=='due'&&notes.length)beep(true)}
 let busy=false;
 async function handleCode(raw,live){raw=String(raw||'').trim();if(!raw||busy)return false;if(!needArea())return false;
   let s=lookup(raw);
@@ -309,7 +316,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&stream&&s
 /* ---------- no label ---------- */
 let lotTimer;$('lotIn').oninput=()=>{clearTimeout(lotTimer);lotTimer=setTimeout(renderLot,200)};
 const hasQR=s=>!!s.hz||labeled.has(s.id);
-function renderLotList(out){const lots=new Map();for(const s of slabs){if(s.st==='Sold'||hasQR(s))continue;let o=lots.get(s.l);if(!o)lots.set(s.l,o={l:s.l,p:s.p||'',n:0,left:0,wh:new Set()});o.n++;if(!found.has(s.id))o.left++;if(s.wh)o.wh.add(s.wh+(s.loc?' '+s.loc:''))}
+function renderLotList(out){const lots=new Map();for(const s of slabs){if(!isExpected(s)||hasQR(s))continue;let o=lots.get(s.l);if(!o)lots.set(s.l,o={l:s.l,p:s.p||'',n:0,left:0,wh:new Set()});o.n++;if(!found.has(s.id))o.left++;if(s.wh)o.wh.add(s.wh+(s.loc?' '+s.loc:''))}
   const arr=[...lots.values()].sort((a,b)=>(a.left?0:1)-(b.left?0:1)||a.l.localeCompare(b.l,undefined,{numeric:true}));
   const left=arr.reduce((t,o)=>t+o.left,0);
   out.innerHTML=arr.length?`<p class="note">${left.toLocaleString()} unlabeled slabs left to count in ${arr.filter(o=>o.left).length} lots.</p><ul class="list">${arr.map(o=>`<li><div><div class="t">Lot ${esc(o.l)}${o.left?'':'<span class="chip">done</span>'}</div><div class="m">${esc([o.p,[...o.wh].slice(0,3).join(', ')].filter(Boolean).join(' · '))}</div></div><button class="${o.left?'pri':'ghost'}" data-lot="${esc(o.l)}">${o.left?o.left+' left':o.n+' counted'}</button></li>`).join('')}</ul>`:'<p class="note">Every unsold slab has a QR label.</p>'}
@@ -328,15 +335,15 @@ $('lotOut').onclick=async e=>{const lb=e.target.closest('button[data-lot]');if(l
 
 /* ---------- reconcile ---------- */
 function recData(){const whF=$('rWh').value,tr=$('rTransit').value==='yes';
-  const expected=slabs.filter(s=>s.st!=='Sold'&&(tr||s.st!=='In Transit')&&(whF==='all'||s.wh===whF||!s.wh)),expIds=new Set(expected.map(s=>s.id));
+  const expected=slabs.filter(s=>isExpected(s)&&(tr||s.st!=='In Transit')&&(whF==='all'||s.wh===whF||!s.wh)),expIds=new Set(expected.map(s=>s.id));
   const cnt=[...found.values()].filter(f=>whF==='all'||f.wh===whF),matched=cnt.filter(f=>expIds.has(f.rec));
   const missing=expected.filter(s=>!found.has(s.id));
-  const unexpected=cnt.filter(f=>!expIds.has(f.rec)).map(f=>({...f,why:f.st==='Sold'?'Sold in Airtable':f.st==='In Transit'?'In Transit in Airtable':byId.has(f.rec)?'Airtable has it in '+(byId.get(f.rec).wh||'?'):'Not in the unsold list'}));
+  const unexpected=cnt.filter(f=>!expIds.has(f.rec)).map(f=>({...f,why:/^Sold/.test(f.st)?f.st:f.st==='In Transit'?'In Transit in Airtable':byId.has(f.rec)?'Airtable has it in '+(byId.get(f.rec).wh||'?'):'Not in the unsold list'}));
   const moved=matched.filter(f=>{const s=byId.get(f.rec);return s&&((s.wh&&s.wh!==f.wh)||(s.loc&&s.loc!==f.area))});
   return{expected,matched,missing,unexpected,moved,labels:cnt.filter(f=>f.noLabel),unk:[...extras.values()].filter(x=>whF==='all'||x.wh===whF),whF,tr}}
 function groupSerials(fs){const m=new Map();for(const f of fs){const[l,n]=String(f.s).split('-');if(!m.has(l))m.set(l,[]);m.get(l).push(+n)}return[...m.entries()].sort().map(([l,a])=>`Lot ${l}: ${a.sort((x,y)=>x-y).join(', ')}`).join(' · ')}
 function renderRec(){if($('v-reconcile').hidden)return;const out=$('recOut'),d=recData(),pct=d.expected.length?Math.round(d.matched.length/d.expected.length*100):0;
-  $('rNote').textContent=`Count "${countName()}". Expected = not Sold${d.tr?'':' and not In Transit'}${d.whF==='all'?'':`, in ${d.whF} or with no warehouse set`}. Inventory loaded ${invAt?fmtT(invAt):'—'}.`;
+  $('rNote').textContent=`Count "${countName()}". Expected = not Sold, plus Sold slabs not delivered yet${d.tr?'':'; In Transit left out'}${d.whF==='all'?'':`, in ${d.whF} or with no warehouse set`}. Inventory loaded ${invAt?fmtT(invAt):'—'}.${soldErr?' Could not load sold-but-undelivered slabs: '+soldErr:''}`;
   const fig=(n,l,c)=>`<div class="fig ${c||''}"><b>${n.toLocaleString()}</b><span>${l}</span></div>`;
   const byLot=new Map();for(const s of d.missing){if(!byLot.has(s.l))byLot.set(s.l,[]);byLot.get(s.l).push(s)}
   const lotRows=[...byLot.entries()].sort((a,b)=>b[1].length-a[1].length);
@@ -363,7 +370,7 @@ $('reloadBtn').onclick=async()=>{$('reloadBtn').disabled=true;try{await loadInve
 $('logQ').oninput=renderLog;
 function renderLog(){if($('v-log').hidden)return;const q=$('logQ').value.trim().toLowerCase();
   const all=[...found.values()].concat([...extras.values()]).sort((a,b)=>b.at-a.at).filter(f=>!q||[f.s,f.area,f.wh,f.byName,f.p].join(' ').toLowerCase().includes(q));
-  $('logOut').innerHTML=all.length?`<p class="note">${all.length.toLocaleString()} entries${all.length>300?', newest 300 shown':''}</p><ul class="list">${all.slice(0,300).map(f=>`<li><div><div class="t">${esc(f.s)}${f.unk?'<span class="chip bad">unknown</span>':''}${f.noLabel?'<span class="chip warn">needs label</span>':''}${f.st==='Sold'?'<span class="chip bad">sold</span>':''}${f.id?'':'<span class="chip">saving</span>'}</div><div class="m">${esc([f.p||f.note,f.wh+' '+f.area,f.byName,fmtT(f.at)].filter(Boolean).join(' · '))}</div></div>${f.unk?'':`<button class="dan" data-del="${esc(f.rec)}">Remove</button>`}</li>`).join('')}</ul>`:'<p class="note">Nothing counted yet.</p>'}
+  $('logOut').innerHTML=all.length?`<p class="note">${all.length.toLocaleString()} entries${all.length>300?', newest 300 shown':''}</p><ul class="list">${all.slice(0,300).map(f=>`<li><div><div class="t">${esc(f.s)}${f.unk?'<span class="chip bad">unknown</span>':''}${f.noLabel?'<span class="chip warn">needs label</span>':''}${/^Sold/.test(f.st||'')?`<span class="chip ${/not delivered yet/.test(f.st)?'':'bad'}">sold</span>`:''}${f.id?'':'<span class="chip">saving</span>'}</div><div class="m">${esc([f.p||f.note,f.wh+' '+f.area,f.byName,fmtT(f.at)].filter(Boolean).join(' · '))}</div></div>${f.unk?'':`<button class="dan" data-del="${esc(f.rec)}">Remove</button>`}</li>`).join('')}</ul>`:'<p class="note">Nothing counted yet.</p>'}
 $('logOut').onclick=async e=>{const b=e.target.closest('button[data-del]');if(!b)return;if(await ask('Remove this entry?','<p>It will no longer be part of the count.</p>'))await undo(b.dataset.del)};
 
 /* ---------- settings ---------- */
@@ -371,7 +378,7 @@ $('linkBtn').onclick=async()=>{const u=location.origin+location.pathname+'#k='+e
 $('forgetBtn').onclick=()=>{ls.del('tok');ls.del('inv');token='';stopCam();$('app').hidden=true;$('setup').hidden=false;setStatus('Not connected')};
 
 /* ---------- render / route ---------- */
-function renderAll(){const exp=slabs.filter(s=>s.st!=='In Transit'&&s.st!=='Sold').length,n=found.size;
+function renderAll(){const exp=slabs.filter(s=>s.st!=='In Transit'&&isExpected(s)).length,n=found.size;
   $('progTxt').textContent=`${n.toLocaleString()} of ${exp.toLocaleString()} counted${extras.size?` · ${extras.size} unknown`:''}`;$('progBar').style.width=Math.min(100,exp?n/exp*100:0)+'%';
   $('recent').innerHTML=recentIds.filter(id=>found.has(id)).slice(0,10).map(id=>{const f=found.get(id);return `<li><div><div class="t">${esc(f.s)}</div><div class="m">${esc([f.p,f.wh+' '+f.area].join(' · '))}</div></div><button class="ghost" data-undo="${esc(id)}">Undo</button></li>`}).join('')||'<li><div class="m">Nothing yet.</div></li>';
   if(!$('v-nolabel').hidden)renderLot();renderRec();renderLog()}
